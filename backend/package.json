@@ -10,7 +10,6 @@
     "db:generate": "prisma generate",
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate && tsc -p tsconfig.json",
-    "vercel-build": "prisma generate && tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "test": "vitest run"
   },
