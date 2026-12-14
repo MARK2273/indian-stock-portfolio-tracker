@@ -19,9 +19,20 @@ export function createApp() {
   const helmetFn = (
     (helmet as unknown as { default?: () => RequestHandler }).default ?? helmet
   ) as () => RequestHandler;
-  const rateLimitFn = (
-    (rateLimit as unknown as { default?: typeof rateLimit }).default ?? rateLimit
-  ) as typeof rateLimit;
+  type RateLimitFactory = (options: {
+    windowMs: number;
+    max: number;
+    standardHeaders: boolean;
+    legacyHeaders: boolean;
+  }) => RequestHandler;
+  const rateLimitMod = rateLimit as unknown as {
+    default?: RateLimitFactory;
+    rateLimit?: RateLimitFactory;
+  };
+  const rateLimitFn: RateLimitFactory =
+    rateLimitMod.default ??
+    rateLimitMod.rateLimit ??
+    (rateLimit as unknown as RateLimitFactory);
 
   app.use(helmetFn());
   app.use(
