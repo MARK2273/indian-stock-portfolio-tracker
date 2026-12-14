@@ -109,12 +109,12 @@ npm run build:frontend
 
 This repository is structured as a monorepo with two deployable root directories (`frontend/` and `backend/`):
 
-### 1. Database (Supabase PostgreSQL)
-1. Create a Supabase project and copy the **Transaction Pooler** connection string (`port 6543`) with `?pgbouncer=true&connection_limit=1`.
+### 1. Database (Supabase PostgreSQL — Isolated `portfolio_tracker` Schema)
+1. Copy your Supabase **Transaction Pooler** connection string (`port 6543`) and append `?schema=portfolio_tracker&pgbouncer=true&connection_limit=1` so all ArthaLedger tables stay isolated from any existing `public` schema tables.
 2. Push the Prisma schema once from your machine:
    ```bash
    cd backend
-   DATABASE_URL="postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1" npx prisma db push
+   DATABASE_URL="postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?schema=portfolio_tracker&pgbouncer=true&connection_limit=1" npx prisma db push
    ```
 
 ### 2. Backend API (Vercel Serverless)
