@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Exchange {
+  NSE
+  BSE
+}
+
+enum SyncStatus {
+  IDLE
+  SYNCING
+  SYNCED
+  PARTIAL
+  FAILED
+}
+
+enum CorporateActionType {
+  SPLIT
+  BONUS
+  DIVIDEND
+  RIGHTS
+  MERGER
+  SYMBOL_CHANGE
+  OTHER
+}
+
+model User {
+  id           String      @id @default(uuid())
+  email        String      @unique
+  name         String?
+  passwordHash String
+  portfolios   Portfolio[]
+  createdAt    DateTime    @default(now()) @db.Timestamptz
+  updatedAt    DateTime    @updatedAt @db.Timestamptz
+}
+
+model Stock {
+  id                String            @id @default(uuid())
+  companyName       String
+  symbol            String
+  exchange          Exchange
+  series            String?
+  instrumentType    String            @default("EQUITY")
+  isin              String?
+  sector            String?
+  isDelisted        Boolean           @default(false)
+  previousSymbol    String?
+  successorSymbol   String?
+  lastSyncedAt      DateTime?         @db.Timestamptz
+  latestTradingDate DateTime?         @db.Date
+  syncStatus        SyncStatus        @default(IDLE)
+  syncMessage       String?
+  dataSource        String?
+  purchases         PurchaseTransaction[]
+  sales             SaleTransaction[]
+  historicalPrices  HistoricalPrice[]
+  corporateActions  CorporateAction[]
+  simulations       SimulationRun[]
+  createdAt         DateTime          @default(now()) @db.Timestamptz
+  updatedAt         DateTime          @updatedAt @db.Timestamptz
+
+  @@unique([symbol, exchange])
+  @@index([isin])
+  @@index([companyName])
+  @@index([symbol])
+}
+
+model Portfolio {
+  id           String                @id @default(uuid())
+  userId       String
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  description  String?
+  purchases    PurchaseTransaction[]
+  sales        SaleTransaction[]
+  simulations  SimulationRun[]
+  createdAt    DateTime              @default(now()) @db.Timestamptz
+  updatedAt    DateTime              @updatedAt @db.Timestamptz
+
+  @@index([userId])
+}
+
+model PurchaseTransaction {
+  id            String    @id @default(uuid())
+  portfolioId   String
+  portfolio     Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  stockId       String
+  stock         Stock     @relation(fields: [stockId], references: [id], onDelete: Restrict)
+  purchaseDate  DateTime  @db.Date
+  quantity      Decimal   @db.Decimal(18, 6)
+  pricePerShare Decimal   @db.Decimal(18, 4)
+  charges       Decimal   @default(0) @db.Decimal(18, 4)
+  notes         String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @db.Timestamptz
+
+  @@index([portfolioId, purchaseDate])
+  @@index([stockId])
+}
+
+model SaleTransaction {
+  id            String    @id @default(uuid())
+  portfolioId   String
+  portfolio     Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  stockId       String
+  stock         Stock     @relation(fields: [stockId], references: [id], onDelete: Restrict)
+  saleDate      DateTime  @db.Date
+  quantity      Decimal   @db.Decimal(18, 6)
+  pricePerShare Decimal   @db.Decimal(18, 4)
+  charges       Decimal   @default(0) @db.Decimal(18, 4)
+  notes         String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @db.Timestamptz
+
+  @@index([portfolioId, saleDate])
+  @@index([stockId])
+}
+
+model HistoricalPrice {
+  id                  BigInt   @id @default(autoincrement())
+  stockId             String
+  stock               Stock    @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  exchange            Exchange
+  tradingDate         DateTime @db.Date
+  open                Decimal  @db.Decimal(18, 4)
+  high                Decimal  @db.Decimal(18, 4)
+  low                 Decimal  @db.Decimal(18, 4)
+  close               Decimal  @db.Decimal(18, 4)
+  previousClose       Decimal? @db.Decimal(18, 4)
+  volume              BigInt   @default(0)
+  adjustedClose       Decimal? @db.Decimal(18, 4)
+  adjFactorCumulative Decimal? @db.Decimal(18, 8)
+  dataSource          String
+  fetchedAt           DateTime @default(now()) @db.Timestamptz
+
+  @@unique([stockId, exchange, tradingDate])
+  @@index([stockId, tradingDate(sort: Desc)])
+}
+
+model CorporateAction {
+  id               String              @id @default(uuid())
+  stockId          String
+  stock            Stock               @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  actionType       CorporateActionType
+  exDate           DateTime            @db.Date
+  recordDate       DateTime?           @db.Date
+  ratio            String?
+  ratioNum         Decimal?            @db.Decimal(18, 6)
+  ratioDen         Decimal?            @db.Decimal(18, 6)
+  dividendPerShare Decimal?            @db.Decimal(18, 4)
+  description      String
+  dataSource       String              @default("TEJHQ")
+  fetchedAt        DateTime            @default(now()) @db.Timestamptz
+
+  @@unique([stockId, actionType, exDate, description])
+  @@index([stockId, exDate])
+}
+
+model SimulationRun {
+  id                  String    @id @default(uuid())
+  portfolioId         String
+  portfolio           Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  stockId             String?
+  stock               Stock?    @relation(fields: [stockId], references: [id], onDelete: SetNull)
+  saleDate            DateTime  @db.Date
+  actualPriceDate     DateTime? @db.Date
+  quantity            Decimal?  @db.Decimal(18, 6)
+  costBasisMethod     String    @default("FIFO")
+  totalInvestmentCost Decimal   @db.Decimal(18, 4)
+  grossSaleValue      Decimal   @db.Decimal(18, 4)
+  grossProfitLoss     Decimal   @db.Decimal(18, 4)
+  estimatedCharges    Decimal   @db.Decimal(18, 4)
+  netProfitLoss       Decimal   @db.Decimal(18, 4)
+  returnPct           Decimal   @db.Decimal(10, 4)
+  resultSnapshot      Json
+  createdAt           DateTime  @default(now()) @db.Timestamptz
+
+  @@index([portfolioId, createdAt(sort: Desc)])
+}

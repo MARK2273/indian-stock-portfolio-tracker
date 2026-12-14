@@ -1,0 +1,15 @@
+{
+  "name": "indian-stock-portfolio-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Indian Stock Portfolio Tracker & Historical Profit/Loss Simulator (NSE/BSE)",
+  "scripts": {
+    "db:start": "npm --prefix backend run db:start",
+    "db:push": "npm --prefix backend run db:push",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend test"
+  }
+}
