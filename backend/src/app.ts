@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type RequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -16,7 +16,14 @@ import { prisma } from './lib/prisma.js';
 export function createApp() {
   const app = express();
 
-  app.use(helmet());
+  const helmetFn = (
+    (helmet as unknown as { default?: () => RequestHandler }).default ?? helmet
+  ) as () => RequestHandler;
+  const rateLimitFn = (
+    (rateLimit as unknown as { default?: typeof rateLimit }).default ?? rateLimit
+  ) as typeof rateLimit;
+
+  app.use(helmetFn());
   app.use(
     cors({
       origin: env.CORS_ORIGIN.split(',').map((s) => s.trim()),
@@ -25,7 +32,7 @@ export function createApp() {
   );
   app.use(express.json({ limit: '1mb' }));
 
-  const apiLimiter = rateLimit({
+  const apiLimiter = rateLimitFn({
     windowMs: 60 * 1000,
     max: 180,
     standardHeaders: true,
