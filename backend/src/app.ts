@@ -15,6 +15,7 @@ import { prisma } from './lib/prisma.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
   const helmetFn = (
     (helmet as unknown as { default?: () => RequestHandler }).default ?? helmet
