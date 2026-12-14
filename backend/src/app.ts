@@ -34,13 +34,31 @@ export function createApp() {
     rateLimitMod.rateLimit ??
     (rateLimit as unknown as RateLimitFactory);
 
+  const allowedOrigins = env.CORS_ORIGIN.split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  const corsOptions: cors.CorsOptions = {
+    origin: (origin, callback) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes('*') || allowedOrigins.includes(normalized)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  };
+
   app.use(helmetFn());
-  app.use(
-    cors({
-      origin: env.CORS_ORIGIN.split(',').map((s) => s.trim()),
-      credentials: true,
-    }),
-  );
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
   app.use(express.json({ limit: '1mb' }));
 
   const apiLimiter = rateLimitFn({
@@ -52,6 +70,15 @@ export function createApp() {
   app.use('/api', apiLimiter);
 
   app.get('/api/health', async (_req, res) => {
+    if (!env.DATABASE_URL) {
+      res.status(503).json({
+        status: 'degraded',
+        database: 'not_configured',
+        message: 'DATABASE_URL environment variable is not configured on backend.',
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
     try {
       await prisma.$queryRaw`SELECT 1`;
       res.json({
@@ -66,6 +93,17 @@ export function createApp() {
         timestamp: new Date().toISOString(),
       });
     }
+  });
+
+  app.use('/api', (_req, res, next) => {
+    if (!env.DATABASE_URL) {
+      res.status(503).json({
+        error: 'DATABASE_NOT_CONFIGURED',
+        message: 'Backend DATABASE_URL is not configured in Vercel environment variables.',
+      });
+      return;
+    }
+    next();
   });
 
   app.use('/api/auth', authRouter);
